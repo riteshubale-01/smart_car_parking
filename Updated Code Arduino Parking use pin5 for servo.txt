@@ -1,0 +1,111 @@
+// Created by ELECTRICAL MANDIR
+// Buy Projects or Project Kit Whatsapp:- 8073420182
+// Like, Share and Subscribe our Youtube Channel for more Updates
+
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <Servo.h>
+
+// LCD setup (16x2 at I2C address 0x27)
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Servo
+Servo myservo;
+
+// IR sensor pins
+int IR1 = 2;  // Entrance sensor
+int IR2 = 3;  // Exit sensor
+
+// Servo pin
+int servoPin = 5;
+
+// Parking slots
+int totalSlots = 4;    // Total parking slots
+int Slot = totalSlots; // Available slots
+
+// Flags
+int flag1 = 0;
+int flag2 = 0;
+
+void setup() {
+  Serial.begin(9600);
+
+  // LCD setup
+  lcd.init();
+  lcd.backlight();
+
+  // Pin modes
+  pinMode(IR1, INPUT);
+  pinMode(IR2, INPUT);
+
+  // Servo setup
+  myservo.attach(servoPin);
+  myservo.write(100); // Gate closed
+
+  // Welcome screen
+  lcd.setCursor(0, 0);
+  lcd.print("     ARDUINO    ");
+  lcd.setCursor(0, 1);
+  lcd.print(" PARKING SYSTEM ");
+  delay(2000);
+  lcd.clear();
+}
+
+void loop() {
+  // Vehicle entering
+  if (digitalRead(IR1) == LOW && flag1 == 0) {
+    delay(200); // Debounce
+    if (Slot > 0) {
+      flag1 = 1;
+      if (flag2 == 0) {
+        myservo.write(0);   // Open gate
+        Slot = Slot - 1;    // Decrease slots
+        if (Slot < 0) Slot = 0; // Protect limit
+      }
+    } else {
+      lcd.setCursor(0, 0);
+      lcd.print("    SORRY :(    ");
+      lcd.setCursor(0, 1);
+      lcd.print("  Parking Full  ");
+      delay(3000);
+      lcd.clear();
+    }
+  }
+
+  // Vehicle exiting
+  if (digitalRead(IR2) == LOW && flag2 == 0) {
+    delay(200); // Debounce
+    flag2 = 1;
+    if (flag1 == 0) {
+      if (Slot < totalSlots) { // ✅ Only open gate if parking is NOT empty
+        myservo.write(0);   // Open gate
+        Slot = Slot + 1;    // Increase slots
+        if (Slot > totalSlots) Slot = totalSlots; // Protect limit
+      } else {
+        // Optional: show message if parking is already empty
+        lcd.setCursor(0, 0);
+        lcd.print("   PARKING IS   ");
+        lcd.setCursor(0, 1);
+        lcd.print("   ALREADY EMPTY");
+        delay(2000);
+        lcd.clear();
+      }
+    }
+  }
+
+  // Reset flags and close gate
+  if (flag1 == 1 && flag2 == 1) {
+    delay(1000);
+    myservo.write(100); // Close gate
+    flag1 = 0;
+    flag2 = 0;
+  }
+
+  // LCD Display
+  lcd.setCursor(0, 0);
+  lcd.print("    WELCOME!    ");
+  lcd.setCursor(0, 1);
+  lcd.print("Slot Left: ");
+  lcd.print(Slot);
+  lcd.print("   "); // Clear extra digits
+}
